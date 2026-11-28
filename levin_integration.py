@@ -197,6 +197,36 @@ def recreate_VLA(BF: BField, E_range: ONE_D_NDArray, Ny: int, Nz: int, Ns: int):
     plt.show()
 
 
+def test():
+    # Notes: loss cone is correct
+    BF = DipoleField(config="NoTilt", m_dipole=MJ*1e5)
+    th_deg = np.linspace(-90, 90, 500)
+    th = np.deg2rad(th_deg)
+    L = np.linspace(1.4, 3.5, 5)
+    smin = 0; smax = 0.01
+    s_range = np.linspace(smin, smax, 2)
+    E = 50
+
+    import matplotlib.pyplot as plt
+    fig = plt.figure(figsize=[8, 6])
+    ax = fig.add_subplot(111)
+    for l in L:
+        r = l * np.cos(th)**2
+        y = r * np.cos(th)
+        z = r * np.sin(th)
+        cam_pos = np.stack((np.zeros_like(y), y, z), axis=-1).reshape(-1, 3)
+        cam_dir = np.zeros_like(cam_pos)
+        cam_dir[:, 0] = -1
+        r_los = make_Rlos(r_sc=cam_pos, r_b=cam_dir, smin=smin, smax=smax, sN=1)
+        Ta_VLA = los_integrate(r_los=r_los, r_b=cam_dir, BF=BF, E_range=np.linspace(E, E + 0.01, 2), s_range=s_range, CH=CHS.VLA1)
+        ax.plot(th_deg, Ta_VLA, label=f"L = {l}")
+    ax.legend()
+    ax.set_xlabel("y")
+    ax.set_ylabel("z")
+    fig.tight_layout()
+    plt.show()
+
+
 def main():
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers(dest="analysis", required=True)
