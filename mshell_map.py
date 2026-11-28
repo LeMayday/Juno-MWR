@@ -25,9 +25,9 @@ COLS_GRDR = ['t_ephem_time', 't_utc_doy',
 IM_PATH = "images/mshell_map"
 
 
-def make_Rlos(r_sc: np.ndarray, r_b: np.ndarray, smin: float, smax: float, sN: int):
+def make_Rlos(r_sc: np.ndarray, r_b: np.ndarray, smin: float, smax: float, Ns: int):
     # r_sc is vector of normalized S/C pos vectors in SIII
-    s = np.linspace(smin, smax, sN + 1)                 # LOS distance
+    s = np.linspace(smin, smax, Ns + 1)                 # LOS distance
     s_los = r_b[:, None, :] * s[None, :, None]          # num samples x num LOS pts x 3
     return r_sc[:, None, :] + s_los                     # add spacecraft positions to LOS points
 
@@ -132,7 +132,7 @@ def geometry_intersections(GRDR_data_pj: DataFrame, mask: ONE_D_NDArray, M: floa
     Jn_SIII = Jn_SIII[mask, :]                      # mask positions
     boresight_SIII = boresight_SIII[mask, :]        # mask boresights
 
-    r_los = make_Rlos(r_sc=Jn_SIII, r_b=boresight_SIII, smin=0.2, smax=7, sN=100)
+    r_los = make_Rlos(r_sc=Jn_SIII, r_b=boresight_SIII, smin=0.2, smax=7, Ns=100)
     alphas, alphas_eq, lons, r_los_mask = intersect_alphas_lons(r_los=r_los, r_b=boresight_SIII, BF=BF, M=M, dM=0.05)
     if save_params is not None:
         np.savez(f"npz/MWR_plottables_{save_params}.npz", r_sc=Jn_SIII, r_b=boresight_SIII, r_los=r_los, r_los_mask=r_los_mask)

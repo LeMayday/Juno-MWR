@@ -151,15 +151,15 @@ def los_integrate(r_los: THREE_D_NDArray, r_b: TWO_D_NDArray, BF: BField, E_rang
     return T(I_C, CH=CH)
 
 
-def imitate_IRDR(GRDR_data_pj: pd.DataFrame, BF: BField, E_range: ONE_D_NDArray, sN: int) -> pd.DataFrame:
+def imitate_IRDR(GRDR_data_pj: pd.DataFrame, BF: BField, E_range: ONE_D_NDArray, Ns: int) -> pd.DataFrame:
     smin=0.2; smax=7
-    s_range = np.linspace(smin, smax, sN + 1)
+    s_range = np.linspace(smin, smax, Ns + 1)
     Jn_SIII = get_Juno_pos_RJ(GRDR_data_pj)
 
     boresight_SIII_ch1 = get_boresight_dir(GRDR_data_pj=GRDR_data_pj, CH=CHS.CH1)
     boresight_SIII_ch2 = get_boresight_dir(GRDR_data_pj=GRDR_data_pj, CH=CHS.CH2)
-    r_los1 = make_Rlos(Jn_SIII, boresight_SIII_ch1, smin=smin, smax=smax, sN=sN)
-    r_los2 = make_Rlos(Jn_SIII, boresight_SIII_ch2, smin=smin, smax=smax, sN=sN)
+    r_los1 = make_Rlos(Jn_SIII, boresight_SIII_ch1, smin=smin, smax=smax, Ns=Ns)
+    r_los2 = make_Rlos(Jn_SIII, boresight_SIII_ch2, smin=smin, smax=smax, Ns=Ns)
 
     Ta_data = np.zeros((Jn_SIII.shape[0], len(CHS)))  # initialize array of brightness temps per channel
     for CH in CHS:
@@ -183,7 +183,7 @@ def recreate_VLA(BF: BField, E_range: ONE_D_NDArray, Ny: int, Nz: int, Ns: int):
     cam_pos = cam_pos.reshape(-1, cam_pos.shape[-1])
     cam_dir = np.zeros_like(cam_pos)
     cam_dir[:, 0] = -1                                              # looking in -x direction
-    r_los = make_Rlos(r_sc=cam_pos, r_b=cam_dir, smin=smin, smax=smax, sN=Ns)
+    r_los = make_Rlos(r_sc=cam_pos, r_b=cam_dir, smin=smin, smax=smax, Ns=Ns)
     Ta_VLA = los_integrate(r_los=r_los, r_b=cam_dir, BF=BF, E_range=E_range, s_range=s_range, CH=CHS.VLA1)
 
     import matplotlib.pyplot as plt
@@ -217,7 +217,7 @@ def test():
         cam_pos = np.stack((np.zeros_like(y), y, z), axis=-1).reshape(-1, 3)
         cam_dir = np.zeros_like(cam_pos)
         cam_dir[:, 0] = -1
-        r_los = make_Rlos(r_sc=cam_pos, r_b=cam_dir, smin=smin, smax=smax, sN=1)
+        r_los = make_Rlos(r_sc=cam_pos, r_b=cam_dir, smin=smin, smax=smax, Ns=1)
         Ta_VLA = los_integrate(r_los=r_los, r_b=cam_dir, BF=BF, E_range=np.linspace(E, E + 0.01, 2), s_range=s_range, CH=CHS.VLA1)
         ax.plot(th_deg, Ta_VLA, label=f"L = {l}")
     ax.legend()
@@ -259,7 +259,7 @@ def main():
             for CH in chs: single_spin_plot(IRDR_data_pj, GRDR_data_pj, CH, args.spin, args.PJ, f"PJ{args.PJ}_{CH.name}_spin{args.spin}_levin")
     elif args.analysis == "banana":
         _, GRDR_data_pj = load_PJ_data(args.PJ, args.dt, chs)
-        IRDR_data_pj = imitate_IRDR(GRDR_data_pj=GRDR_data_pj, BF=BF, E_range=E_range, sN=50)
+        IRDR_data_pj = imitate_IRDR(GRDR_data_pj=GRDR_data_pj, BF=BF, E_range=E_range, Ns=50)
         banana_plot(IRDR_data_pj, GRDR_data_pj, args.dspr, f"Levin_PJs{args.PJ}_CHs{args.ch}_dt{args.dt}", args.type)
 
     elif args.analysis == "mshell":
