@@ -161,7 +161,7 @@ def imitate_IRDR(GRDR_data_pj: pd.DataFrame, BF: BField, E_range: ONE_D_NDArray,
     r_los1 = make_Rlos(Jn_SIII, boresight_SIII_ch1, smin=smin, smax=smax, sN=sN)
     r_los2 = make_Rlos(Jn_SIII, boresight_SIII_ch2, smin=smin, smax=smax, sN=sN)
 
-    Ta_data = np.zeros((Jn_SIII.shape[0], 6))  # initialize array of brightness temps per channel
+    Ta_data = np.zeros((Jn_SIII.shape[0], len(CHS)))  # initialize array of brightness temps per channel
     for CH in CHS:
         if CH == CHS.CH1:
             r_los, r_b = r_los1, boresight_SIII_ch1
