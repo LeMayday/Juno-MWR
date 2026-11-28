@@ -224,7 +224,10 @@ def alpha(r_b: np.ndarray, B: np.ndarray) -> np.ndarray:
     """
     r_b_norm = r_b / np.linalg.norm(r_b, axis=-1, keepdims=True)
     b = B / np.linalg.norm(B, axis=-1, keepdims=True)
-    return np.acos(np.einsum('ijk,ik->ij', b, r_b_norm))    # num samples x num LOS pts
+    cos_alpha = np.einsum('ijk,ik->ij', b, r_b_norm)
+    clip_mask = np.abs(cos_alpha) < 1.1
+    cos_alpha[clip_mask] = np.clip(cos_alpha[clip_mask], a_min=-1, a_max=1)
+    return np.acos(cos_alpha)    # num samples x num LOS pts
 
 
 def alpha_eq(alpha: np.ndarray, Beq: np.ndarray, B: np.ndarray) -> np.ndarray:
@@ -236,7 +239,7 @@ def alpha_eq(alpha: np.ndarray, Beq: np.ndarray, B: np.ndarray) -> np.ndarray:
     B: array of B magnitudes at positions
     """
     # sin^2(alpha) / B = sin^2(alpha_eq) / Beq => sin(alpha_eq) = sin(alpha) * sqrt(Beq / B)
-    inner = np.sin(alpha) * np.sqrt(Beq / B)
-    clip_mask = np.abs(inner) < 1.1
-    inner[clip_mask] = np.clip(inner[clip_mask], a_min=-1, a_max=1)
-    return np.asin(inner)
+    sin_alpha = np.sin(alpha) * np.sqrt(Beq / B)
+    clip_mask = np.abs(sin_alpha) < 1.1
+    sin_alpha[clip_mask] = np.clip(sin_alpha[clip_mask], a_min=-1, a_max=1)
+    return np.asin(sin_alpha)
