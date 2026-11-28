@@ -33,7 +33,7 @@ def time_series_plot_np(IRDR_data_pj: np.ndarray, CHS: list[CHS], pj: int):
     plt.show()
 
 
-def single_spin_plot(IRDR_data_pj: pd.DataFrame, GRDR_data_pj: pd.DataFrame, CH: CHS, spin: int, pj: int):
+def single_spin_plot(IRDR_data_pj: pd.DataFrame, GRDR_data_pj: pd.DataFrame, CH: CHS, spin: int, pj: int, params_str: str):
     fig = plt.figure(figsize=(8,6))
     ax = fig.add_subplot(111)
 
@@ -64,7 +64,7 @@ def single_spin_plot(IRDR_data_pj: pd.DataFrame, GRDR_data_pj: pd.DataFrame, CH:
     ax.grid(True, linestyle="--", alpha=0.5)
     fig.tight_layout()
     plt.show()
-    fig.savefig(f"{IM_PATH}/MWR_onerot_PJ25_CH1.png", dpi=300)
+    fig.savefig(f"{IM_PATH}/MWR_onerot_{params_str}.png", dpi=300)
 
 
 def time_series_argparser(parser: argparse.ArgumentParser):
@@ -79,11 +79,11 @@ def main():
     parser = argparse.ArgumentParser()
     args = time_series_argparser(parser).parse_args()
     chs = process_ch_inputs(args.ch)
-    
+
     IRDR_data_pj, GRDR_data_pj = load_PJ_data(args.PJ, args.dt, chs)
     time_series_plot(IRDR_data_pj, args.PJ)
     if args.spin is not None:
-        for CH in chs: single_spin_plot(IRDR_data_pj, GRDR_data_pj, CH, args.spin, args.PJ)
+        for CH in chs: single_spin_plot(IRDR_data_pj, GRDR_data_pj, CH, args.spin, args.PJ, f"PJ{args.PJ}_{CH.name}_spin{args.spin}")
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ from mshell_map import mshell_argparser, make_Rlos
 from bessel_functions import F, F_p, approxF
 from banana_slug import banana_argparser, banana_plot
 from PDS_helper import load_PJ_data, get_Juno_pos_RJ, get_boresight_dir
-from time_series import time_series_argparser, time_series_plot
+from time_series import time_series_argparser, time_series_plot, single_spin_plot
 from bfield import alpha, alpha_eq, BField, DipoleField, MeshInterpolator
 
 # default
@@ -225,6 +225,8 @@ def main():
         IRDR_data_pj = imitate_IRDR(GRDR_data_pj=GRDR_data_pj, BF=BF, E_range=E_range, sN=50)
         time_series_plot(IRDR_data_pj, args.PJ)
         IRDR_data_pj.to_csv(f"IRDR_data_PJ{args.PJ}_dt{args.dt}_sN{50}.csv")
+        if args.spin is not None:
+            for CH in chs: single_spin_plot(IRDR_data_pj, GRDR_data_pj, CH, args.spin, args.PJ, f"PJ{args.PJ}_{CH.name}_spin{args.spin}_levin")
     elif args.analysis == "banana":
         _, GRDR_data_pj = load_PJ_data(args.PJ, args.dt, chs)
         IRDR_data_pj = imitate_IRDR(GRDR_data_pj=GRDR_data_pj, BF=BF, E_range=E_range, sN=50)
