@@ -246,10 +246,10 @@ def main():
         BF = DipoleField(config="Jupiter")
     else:
         BF = MeshInterpolator(args.mesh_file)
-    E_range = np.linspace(0.1, 50, 51)
+    E_range = np.geomspace(1, 100, 101)
 
     if args.analysis == "VLA":
-        recreate_VLA(BF=BF, E_range=E_range, Ny=100, Nz=100, Ns=100)
+        recreate_VLA(BF=BF, E_range=E_range, Ny=100, Nz=100, Ns=50)
     elif args.analysis == "time":
         _, GRDR_data_pj = load_PJ_data(args.PJ, args.dt, chs)
         IRDR_data_pj = imitate_IRDR(GRDR_data_pj=GRDR_data_pj, BF=BF, E_range=E_range, sN=50)
