@@ -52,7 +52,7 @@ def gamma(E: np.ndarray) -> np.ndarray:
     return E / 0.511 + 1
 
 
-def truncate_rlos(r_los: THREE_D_NDArray) -> THREE_D_NDArray:
+def truncate_rlos(r_los: THREE_D_NDArray, s_range: ONE_D_NDArray) -> tuple[THREE_D_NDArray, TWO_D_NDArray]:
     """
     Replaces Jupiter intersections and anything after with the last valid coordinate so remaining integrals are 0.
     Note r_los represents a line of sight, so distance from S/C is strictly increasing along axis 1
@@ -63,7 +63,7 @@ def truncate_rlos(r_los: THREE_D_NDArray) -> THREE_D_NDArray:
     valid_los_indices = np.where(jupiter_occlusion_mask, np.arange(r_los.shape[1])[None, :], 0)
     # propagate last valid los index along rest of los
     last_valid_index = np.maximum.accumulate(valid_los_indices, axis=1)
-    return np.take_along_axis(r_los, last_valid_index[..., None], axis=1)
+    return np.take_along_axis(r_los, last_valid_index[..., None], axis=1), np.take_along_axis(s_range[None, :], last_valid_index, axis=1)
 
 
 def N(alpha: TWO_D_NDArray, B_Gauss: TWO_D_NDArray, Beq_Gauss: TWO_D_NDArray, E_range: ONE_D_NDArray) -> THREE_D_NDArray:
@@ -86,7 +86,7 @@ def N(alpha: TWO_D_NDArray, B_Gauss: TWO_D_NDArray, Beq_Gauss: TWO_D_NDArray, E_
     return n_ea[:, :, None] * n_eE
 
 
-def I(B_Gauss: THREE_D_NDArray, cos2chi: TWO_D_NDArray, alpha: TWO_D_NDArray, n_e: THREE_D_NDArray, E_range: ONE_D_NDArray, s_range: ONE_D_NDArray, CH: CHS) -> TWO_D_NDArray:
+def I(B_Gauss: THREE_D_NDArray, cos2chi: TWO_D_NDArray, alpha: TWO_D_NDArray, n_e: THREE_D_NDArray, E_range: ONE_D_NDArray, s_range: TWO_D_NDArray, CH: CHS) -> TWO_D_NDArray:
     """
     Return stokes I/C per unit RJ
 
@@ -114,7 +114,7 @@ def I(B_Gauss: THREE_D_NDArray, cos2chi: TWO_D_NDArray, alpha: TWO_D_NDArray, n_
     stokes_I_C_prime = 0.5 * (stokes_I_C + stokes_Q_C * cos2chi[:, :, None])      # polarized receiver
 
     stokes_I_C_prime = np.trapezoid(stokes_I_C_prime, E_range, axis=-1)     # integrate over E
-    stokes_I_C_prime = np.trapezoid(stokes_I_C_prime, s_range, axis=-1)     # integrate over LOS --- output should be num channels x num samples
+    stokes_I_C_prime = np.trapezoid(stokes_I_C_prime, s_range, axis=-1)     # integrate over LOS --- output should be num samples
     return stokes_I_C_prime
 
 
@@ -126,7 +126,7 @@ def T(I_C: TWO_D_NDArray, CH: CHS) -> TWO_D_NDArray:
 
 
 def los_integrate(r_los: THREE_D_NDArray, r_b: TWO_D_NDArray, BF: BField, E_range: ONE_D_NDArray, s_range: ONE_D_NDArray, CH: CHS) -> ONE_D_NDArray:
-    r_los = truncate_rlos(r_los)
+    r_los, s_range_2D = truncate_rlos(r_los, s_range)
     B_los = BF.B(r_los) * nT_to_Gauss
     B_los_norm = norm(B_los, axis=-1)
     Beq_los_norm = BF.Beq(r_los) * nT_to_Gauss
@@ -147,7 +147,7 @@ def los_integrate(r_los: THREE_D_NDArray, r_b: TWO_D_NDArray, BF: BField, E_rang
     # By = np.einsum('ijk, ik -> ij', B_vec, y_vec)
     # cos2chi = (Bx**2 - By**2) / (Bx**2 + By**2)     # comes from tan(chi) = By / Bx
 
-    I_C = I(B_Gauss=B_los_norm, cos2chi=np.ones_like(B_los_norm), alpha=alpha_los, n_e=n_e, E_range=E_range, s_range=s_range, CH=CH)
+    I_C = I(B_Gauss=B_los_norm, cos2chi=np.ones_like(B_los_norm), alpha=alpha_los, n_e=n_e, E_range=E_range, s_range=s_range_2D, CH=CH)
     return T(I_C, CH=CH)
 
 
