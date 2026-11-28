@@ -252,9 +252,13 @@ def main():
         recreate_VLA(BF=BF, E_range=E_range, Ny=100, Nz=100, Ns=50)
     elif args.analysis == "time":
         _, GRDR_data_pj = load_PJ_data(args.PJ, args.dt, chs)
-        IRDR_data_pj = imitate_IRDR(GRDR_data_pj=GRDR_data_pj, BF=BF, E_range=E_range, sN=50)
+        try:
+            IRDR_data_pj = pd.read_csv(f"IRDR_data_PJ{args.PJ}_dt{args.dt}_Ns{50}.csv")
+        except FileNotFoundError:
+            print("Could not find IRDR_data file. Creating one from scratch...")
+            IRDR_data_pj = imitate_IRDR(GRDR_data_pj=GRDR_data_pj, BF=BF, E_range=E_range, Ns=50)
+            IRDR_data_pj.to_csv(f"IRDR_data_PJ{args.PJ}_dt{args.dt}_Ns{50}.csv", index=False)
         time_series_plot(IRDR_data_pj, args.PJ)
-        IRDR_data_pj.to_csv(f"IRDR_data_PJ{args.PJ}_dt{args.dt}_sN{50}.csv")
         if args.spin is not None:
             for CH in chs: single_spin_plot(IRDR_data_pj, GRDR_data_pj, CH, args.spin, args.PJ, f"PJ{args.PJ}_{CH.name}_spin{args.spin}_levin")
     elif args.analysis == "banana":
