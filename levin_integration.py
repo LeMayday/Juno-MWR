@@ -257,7 +257,8 @@ def main():
         except FileNotFoundError:
             print("Could not find IRDR_data file. Creating one from scratch...")
             IRDR_data_pj = imitate_IRDR(GRDR_data_pj=GRDR_data_pj, BF=BF, E_range=E_range, Ns=50)
-            IRDR_data_pj.to_csv(f"IRDR_data_PJ{args.PJ}_dt{args.dt}_Ns{50}.csv", index=False)
+            IRDR_data_pj.to_csv(f"IRDR_data_PJ{args.PJ}_dt{args.dt}_Ns{50}_Mesh{args.mesh_file != None}.csv", index=False)
+        IRDR_data_pj.infer_objects(copy=False)
         time_series_plot(IRDR_data_pj, args.PJ)
         if args.spin is not None:
             for CH in chs: single_spin_plot(IRDR_data_pj, GRDR_data_pj, CH, args.spin, args.PJ, f"PJ{args.PJ}_{CH.name}_spin{args.spin}_levin")
