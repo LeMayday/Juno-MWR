@@ -253,7 +253,7 @@ def main():
     elif args.analysis == "time":
         _, GRDR_data_pj = load_PJ_data(args.PJ, args.dt, chs)
         try:
-            IRDR_data_pj = pd.read_csv(f"IRDR_data_PJ{args.PJ}_dt{args.dt}_Ns{50}.csv")
+            IRDR_data_pj = pd.read_csv(f"IRDR_data_PJ{args.PJ}_dt{args.dt}_Ns{50}_Mesh{args.mesh_file != None}.csv")
         except FileNotFoundError:
             print("Could not find IRDR_data file. Creating one from scratch...")
             IRDR_data_pj = imitate_IRDR(GRDR_data_pj=GRDR_data_pj, BF=BF, E_range=E_range, Ns=50)
