@@ -169,8 +169,10 @@ def imitate_IRDR(GRDR_data_pj: pd.DataFrame, BF: BField, E_range: ONE_D_NDArray,
             r_los, r_b = r_los2, boresight_SIII_ch2
         Ta_data[:, CH] = los_integrate(r_los=r_los, r_b=r_b, BF=BF, E_range=E_range, s_range=s_range, CH=CH)
 
-    time_data = GRDR_data_pj[['Time_ET', 'Time_UTC']].to_numpy()
-    return pd.DataFrame(np.concatenate((time_data, Ta_data), axis=1), columns=(['Time_ET', 'Time_UTC'] + [CH.name for CH in CHS]))
+    IRDR_data_pj = pd.DataFrame(Ta_data, columns=[CH.name for CH in CHS], index=GRDR_data_pj.index)
+    IRDR_data_pj.insert(0, 'Time_UTC', GRDR_data_pj['Time_UTC'].copy())
+    IRDR_data_pj.insert(0, 'Time_ET', GRDR_data_pj['Time_ET'].copy())
+    return IRDR_data_pj
 
 
 def recreate_VLA(BF: BField, E_range: ONE_D_NDArray, Ny: int, Nz: int, Ns: int):
@@ -261,7 +263,7 @@ def main():
         IRDR_data_pj.infer_objects(copy=False)
         time_series_plot(IRDR_data_pj, args.PJ)
         if args.spin is not None:
-            for CH in chs: single_spin_plot(IRDR_data_pj, GRDR_data_pj, CH, args.spin, args.PJ, f"PJ{args.PJ}_{CH.name}_spin{args.spin}_levin")
+            for CH in chs: single_spin_plot(IRDR_data_pj, GRDR_data_pj, CH, args.spin, args.PJ, f"PJ{args.PJ}_{CH.name}_spin{args.spin}_levin_Mesh{args.mesh_file != None}")
     elif args.analysis == "banana":
         _, GRDR_data_pj = load_PJ_data(args.PJ, args.dt, chs)
         IRDR_data_pj = imitate_IRDR(GRDR_data_pj=GRDR_data_pj, BF=BF, E_range=E_range, Ns=50)
