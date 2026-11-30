@@ -2,6 +2,7 @@
 import numpy as np
 from scipy.ndimage import map_coordinates
 from JupiterMag.CoordConv import SIIItoMag
+import JupiterMag as jm
 
 # local files
 from coordinates import lat_lonE
@@ -133,22 +134,58 @@ class JupiterMagField(BField):
         init_jm_config()
         self.R = None
 
-    def __get_jupiter_mask(self, R: np.ndarray) -> np.ndarray:
+    def __jupiter_mask(self, R: np.ndarray) -> np.ndarray:
         return R[..., 0]**2 + R[..., 1]**2 + (R[..., 2] / RJ_polar_ratio)**2 < 0.75
+
+    def __ionosphere_mask(self, R: np.ndarray) -> np.ndarray:
+        h = 500/RJ
+        return (R[..., 0] / (1 + h))**2 + (R[..., 1] / (1 + h))**2 + (R[..., 2] / (RJ_polar_ratio + h))**2 <= 1
 
     def B(self, R):
         B_out = Bjmag(R[..., 0], R[..., 1], R[..., 2])
-        B_out[self.__get_jupiter_mask(R), :] = np.nan
+        B_out[self.__jupiter_mask(R), :] = np.nan
         return B_out
 
     def __compute_once(self, R: np.ndarray):
-        footprint_data = batch_equator(R)
-        self.B_eq_out = np.linalg.norm(Bjmag(footprint_data[..., IDX.XEQ], footprint_data[..., IDX.YEQ], footprint_data[..., IDX.ZEQ]), axis=-1)
-        self.B_in_out = np.linalg.norm(Bjmag(footprint_data[..., IDX.XIN], footprint_data[..., IDX.YIN], footprint_data[..., IDX.ZIN]), axis=-1)
-        self.B_is_out = np.linalg.norm(Bjmag(footprint_data[..., IDX.XIS], footprint_data[..., IDX.YIS], footprint_data[..., IDX.ZIS]), axis=-1)
-        self.Mshell = footprint_data[..., IDX.MSH]
-        self.dipole_xy = np.stack((footprint_data[..., IDX.XEM], footprint_data[..., IDX.YEM]), axis=-1)
-        jupiter_mask = self.__get_jupiter_mask(R)
+        R_flat = np.ascontiguousarray(R.reshape(-1, 3), dtype=np.float32)
+        T = jm.TraceField(R_flat[:, 0], R_flat[:, 1], R_flat[:, 2], Verbose=False, IntModel='jrm33', ExtModel='Con2020',
+                          InitStep=0.01, MinStep=0.001, MaxStep=0.1, ErrMax=1e-7, MaxLen=20000, TraceDir='both', ionosphereShape="ellipsoid")
+        B_trace = np.sqrt(T.Bx**2 + T.By**2 + T.Bz**2)
+        idx_min = np.nanargmin(B_trace, axis=1, keepdims=True)
+        self.B_eq_out = np.take_along_axis(B_trace, idx_min, axis=1).reshape(R.shape[:-1])        
+        xeq3 = np.take_along_axis(T.x, idx_min, axis=1).reshape(R.shape[:-1])
+        yeq3 = np.take_along_axis(T.y, idx_min, axis=1).reshape(R.shape[:-1])
+        zeq3 = np.take_along_axis(T.z, idx_min, axis=1).reshape(R.shape[:-1])
+        self.Mshell = np.sqrt(xeq3**2 + yeq3**2 + zeq3**2)
+        xm, ym, _ = SIIItoMag(xeq3, yeq3, zeq3, xt=10.25, xp=163.62)
+        self.dipole_xy = np.stack((xm, ym), axis=-1)
+        self.B_in_out = np.full(T.x.shape[0], np.nan)
+        self.B_is_out = np.full(T.x.shape[0], np.nan)
+        for i in range(T.x.shape[0]):
+            x_clean = T.x[i, ~np.isnan(T.x[i])]
+            y_clean = T.y[i, ~np.isnan(T.y[i])]
+            z_clean = T.z[i, ~np.isnan(T.z[i])]
+            i_mask = self.__ionosphere_mask(np.stack((x_clean, y_clean, z_clean), axis=-1))
+            crossing_mask = np.diff(i_mask)
+            if np.sum(crossing_mask) != 2:
+                continue
+            interp_B = np.convolve(B_trace[i, ~np.isnan(B_trace[i])], [0.5, 0.5], mode='valid')  # should have same size as diff
+            interp_z = np.convolve(z_clean, [0.5, 0.5], mode='valid')
+            Bopts = interp_B[crossing_mask]
+            zopts = interp_z[crossing_mask]
+            self.B_in_out[i] = Bopts[np.argmax(zopts)]
+            self.B_is_out[i] = Bopts[np.argmin(zopts)]
+        self.B_in_out = self.B_in_out.reshape(R.shape[:-1])
+        self.B_is_out = self.B_is_out.reshape(R.shape[:-1])
+        # Teq = T.equator
+        # Tion = T.ionosphere
+        # footprint_data = batch_equator(R)
+        # self.B_eq_out = np.linalg.norm(Bjmag(footprint_data[..., IDX.XEQ], footprint_data[..., IDX.YEQ], footprint_data[..., IDX.ZEQ]), axis=-1)
+        # self.B_in_out = np.linalg.norm(Bjmag(footprint_data[..., IDX.XIN], footprint_data[..., IDX.YIN], footprint_data[..., IDX.ZIN]), axis=-1)
+        # self.B_is_out = np.linalg.norm(Bjmag(footprint_data[..., IDX.XIS], footprint_data[..., IDX.YIS], footprint_data[..., IDX.ZIS]), axis=-1)
+        # self.Mshell = footprint_data[..., IDX.MSH]
+        # self.dipole_xy = np.stack((footprint_data[..., IDX.XEM], footprint_data[..., IDX.YEM]), axis=-1)
+        jupiter_mask = self.__jupiter_mask(R)
         self.B_eq_out[jupiter_mask] = np.nan
         self.B_in_out[jupiter_mask] = np.nan
         self.B_is_out[jupiter_mask] = np.nan
