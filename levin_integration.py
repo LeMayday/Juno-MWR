@@ -111,7 +111,8 @@ def I(B_Gauss: THREE_D_NDArray, cos2chi: TWO_D_NDArray, alpha: TWO_D_NDArray, n_
     stokes_I_C = B_Gauss[:, :, None] * sin_alpha[:, :, None] * approxF(NU_O[CH] / nu_c[...]) * n_e[...]    # missing C*2pi
     stokes_Q_C = B_Gauss[:, :, None] * sin_alpha[:, :, None] *     F_p(NU_O[CH] / nu_c[...]) * n_e[...]    # missing C*2pi
 
-    stokes_I_C_prime = 0.5 * (stokes_I_C + stokes_Q_C * cos2chi[:, :, None])      # polarized receiver
+    # stokes_I_C_prime = 0.5 * (stokes_I_C + stokes_Q_C * cos2chi[:, :, None])      # polarized receiver
+    stokes_I_C_prime = stokes_I_C
 
     stokes_I_C_prime = np.trapezoid(stokes_I_C_prime, E_range, axis=-1)     # integrate over E
     stokes_I_C_prime = np.trapezoid(stokes_I_C_prime, s_range, axis=-1)     # integrate over LOS --- output should be num samples
