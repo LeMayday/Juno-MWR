@@ -42,22 +42,36 @@ def single_spin_start_end(pj: int, dt: float, spin: int) -> tuple[datetime, date
     return time_start, time_end
 
 
+def get_single_spin_time(IRDR_data: pd.DataFrame, time_start: datetime, time_end: datetime) -> np.ndarray:
+    time_mask = (IRDR_data['Time_UTC'] >= time_start) & (IRDR_data['Time_UTC'] <= time_end)
+    IRDR_data_spin = IRDR_data[time_mask]
+    time_ms = IRDR_data_spin['Time_UTC'].to_numpy(dtype='datetime64[ms]').astype('int64')
+    return ((time_ms - time_ms[0]) // 100) / 10
+
+
+def get_single_spin_data(IRDR_data: pd.DataFrame, CH: CHS, time_start: datetime, time_end: datetime) -> np.ndarray:
+    time_mask = (IRDR_data['Time_UTC'] >= time_start) & (IRDR_data['Time_UTC'] <= time_end)
+    IRDR_data_spin = IRDR_data[time_mask]
+    time_series = IRDR_data_spin[CH.name].to_numpy()
+    return time_series
+
+
+def get_single_spin_lon(GRDR_data: pd.DataFrame, CH: CHS, time_start: datetime, time_end: datetime) -> np.ndarray:
+    time_mask = (GRDR_data['Time_UTC'] >= time_start) & (GRDR_data['Time_UTC'] <= time_end)
+    GRDR_data_spin = GRDR_data[time_mask]
+    _, bkgd_lon = get_SIII_lat_lon(GRDR_data_spin, CH)
+    return bkgd_lon
+
+
 def single_spin_plot(IRDR_data: pd.DataFrame, GRDR_data: pd.DataFrame, CH: CHS, time_start: datetime, time_end: datetime, params_str: str):
     fig = plt.figure(figsize=(8,6))
     ax = fig.add_subplot(111)
-
-    time_mask = (IRDR_data['Time_UTC'] >= time_start) & (IRDR_data['Time_UTC'] <= time_end)
-    IRDR_data = IRDR_data[time_mask]
-    GRDR_data = GRDR_data[time_mask]
-
-    time_ms = IRDR_data['Time_UTC'].to_numpy(dtype='datetime64[ms]').astype('int64')
-    time = ((time_ms - time_ms[0]) // 100) / 10
-
-    time_series = IRDR_data[CH.name].to_numpy()
+    time = get_single_spin_time(IRDR_data, time_start, time_end)
+    time_series = get_single_spin_data(IRDR_data, CH, time_start, time_end)
+    bkgd_lon = get_single_spin_lon(GRDR_data, CH, time_start, time_end)
     ax.plot(time, time_series, color='black')
     ax.set_xlabel("Time (s)")
     ax.set_ylabel(f"{CH.name} Brightness Temp (K)")
-    _, bkgd_lon = get_SIII_lat_lon(GRDR_data, CH)
     ax.set_xlim([0, np.max(time)])
     ax2 = ax.twiny()
     ax2.set_xlim(ax.get_xlim())
