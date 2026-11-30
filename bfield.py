@@ -6,6 +6,7 @@ from JupiterMag.CoordConv import SIIItoMag
 # local files
 from coordinates import lat_lonE
 from global_vars import RJ, RJ_polar_ratio, MJ
+from jmag_helper import B as Bjmag, batch_equator, IDX, init_jm_config
 
 # default
 from abc import ABC, abstractmethod
@@ -125,6 +126,65 @@ class MeshInterpolator(BField):
         interp_lonxy = self.__lonxy(xi)     # interpolate xy since these are continuous
         _, interp_lon = lat_lonE(interp_lonxy[..., 0], interp_lonxy[..., 1], 0)
         return interp_lon
+
+
+class JupiterMagField(BField):
+    def __init__(self):
+        init_jm_config()
+        self.R = None
+
+    def __get_jupiter_mask(self, R: np.ndarray) -> np.ndarray:
+        return R[..., 0]**2 + R[..., 1]**2 + (R[..., 2] / RJ_polar_ratio)**2 < 0.75
+
+    def B(self, R):
+        B_out = Bjmag(R[..., 0], R[..., 1], R[..., 2])
+        B_out[self.__get_jupiter_mask(R), :] = np.nan
+        return B_out
+
+    def __compute_once(self, R: np.ndarray):
+        footprint_data = batch_equator(R)
+        self.B_eq_out = np.linalg.norm(Bjmag(footprint_data[..., IDX.XEQ], footprint_data[..., IDX.YEQ], footprint_data[..., IDX.ZEQ]), axis=-1)
+        self.B_in_out = np.linalg.norm(Bjmag(footprint_data[..., IDX.XIN], footprint_data[..., IDX.YIN], footprint_data[..., IDX.ZIN]), axis=-1)
+        self.B_is_out = np.linalg.norm(Bjmag(footprint_data[..., IDX.XIS], footprint_data[..., IDX.YIS], footprint_data[..., IDX.ZIS]), axis=-1)
+        self.Mshell = footprint_data[..., IDX.MSH]
+        self.dipole_xy = np.stack((footprint_data[..., IDX.XEM], footprint_data[..., IDX.YEM]), axis=-1)
+        jupiter_mask = self.__get_jupiter_mask(R)
+        self.B_eq_out[jupiter_mask] = np.nan
+        self.B_in_out[jupiter_mask] = np.nan
+        self.B_is_out[jupiter_mask] = np.nan
+        self.Mshell[jupiter_mask] = np.nan
+        self.dipole_xy[jupiter_mask, :] = np.nan
+
+    def Beq(self, R):
+        if self.R is None or R != self.R:
+            self.R = R
+            self.__compute_once(R)
+        return self.B_eq_out
+
+    def Bin(self, R):
+        if self.R is None or R != self.R:
+            self.R = R
+            self.__compute_once(R)
+        return self.B_in_out
+
+    def Bis(self, R):
+        if self.R is None or R != self.R:
+            self.R = R
+            self.__compute_once(R)
+        return self.B_is_out
+
+    def M(self, R):
+        if self.R is None or R != self.R:
+            self.R = R
+            self.__compute_once(R)
+        return self.Mshell
+
+    def lonxy(self, R):
+        if self.R is None or R != self.R:
+            self.R = R
+            self.__compute_once(R)
+        _, lon = lat_lonE(self.dipole_xy[..., 0], self.dipole_xy[..., 1], 0)
+        return lon
 
 
 class DipoleField(BField):
