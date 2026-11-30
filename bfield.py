@@ -156,31 +156,31 @@ class JupiterMagField(BField):
         self.dipole_xy[jupiter_mask, :] = np.nan
 
     def Beq(self, R):
-        if self.R is None or R != self.R:
+        if self.R is None or np.any(R != self.R):
             self.R = R
             self.__compute_once(R)
         return self.B_eq_out
 
     def Bin(self, R):
-        if self.R is None or R != self.R:
+        if self.R is None or np.any(R != self.R):
             self.R = R
             self.__compute_once(R)
         return self.B_in_out
 
     def Bis(self, R):
-        if self.R is None or R != self.R:
+        if self.R is None or np.any(R != self.R):
             self.R = R
             self.__compute_once(R)
         return self.B_is_out
 
     def M(self, R):
-        if self.R is None or R != self.R:
+        if self.R is None or np.any(R != self.R):
             self.R = R
             self.__compute_once(R)
         return self.Mshell
 
     def lonxy(self, R):
-        if self.R is None or R != self.R:
+        if self.R is None or np.any(R != self.R):
             self.R = R
             self.__compute_once(R)
         _, lon = lat_lonE(self.dipole_xy[..., 0], self.dipole_xy[..., 1], 0)
