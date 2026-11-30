@@ -213,7 +213,7 @@ def get_SIII_lat_lon(GRDR_data_pj: pd.DataFrame, CH: CHS) -> tuple[np.ndarray, n
     CH = CH + 1     # enum is 0-indexed
     columns_to_select = [f'S3RH_x_B{CH}', f'S3RH_y_B{CH}', f'S3RH_z_B{CH}']
     data_x, data_y, data_z = np.hsplit(GRDR_data_pj[columns_to_select].to_numpy(), 3)
-    return lat_lonW(data_x, data_y, data_z)
+    return lat_lonW(data_x[..., 0], data_y[..., 0], data_z[..., 0])
 
 
 def get_VIP4_lat_lon(GRDR_data_pj: pd.DataFrame, CH: CHS) -> tuple[np.ndarray, np.ndarray]:
