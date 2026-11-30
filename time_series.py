@@ -4,13 +4,14 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 # local files
-from coordinates import get_PJ_time_ET
-from banana_slug import make_subplots, fill_missing_data, PJ_DSPR, IM_PATH
+from coordinates import get_PJ_time_ET, get_tmin_tmax
+from banana_slug import make_subplots, PJ_DSPR, IM_PATH
 from PDS_helper import load_PJ_data, get_SIII_lat_lon
 from global_vars import process_ch_inputs, CHS
 
 # default
 import argparse
+from datetime import datetime, timedelta
 
 
 def time_series_plot(IRDR_data_pj: pd.DataFrame, pj: int):
@@ -33,32 +34,36 @@ def time_series_plot_np(IRDR_data_pj: np.ndarray, CHS: list[CHS], pj: int):
     plt.show()
 
 
-def single_spin_plot(IRDR_data_pj: pd.DataFrame, GRDR_data_pj: pd.DataFrame, CH: CHS, spin: int, pj: int, params_str: str):
+def single_spin_start_end(pj: int, dt: float, spin: int) -> tuple[datetime, datetime]:
+    tmin, _ = get_tmin_tmax(pj, dt)
+    dspr = PJ_DSPR.get(pj)
+    time_start = tmin + timedelta(seconds=spin * dspr/10)
+    time_end = time_start + timedelta(seconds=dspr/10)
+    return time_start, time_end
+
+
+def single_spin_plot(IRDR_data: pd.DataFrame, GRDR_data: pd.DataFrame, CH: CHS, time_start: datetime, time_end: datetime, params_str: str):
     fig = plt.figure(figsize=(8,6))
     ax = fig.add_subplot(111)
 
-    IRDR_data_pj = fill_missing_data(IRDR_data_pj)
-    GRDR_data_pj = fill_missing_data(GRDR_data_pj)
-    samples_per_rot = PJ_DSPR.get(pj)
+    time_mask = (IRDR_data['Time_UTC'] >= time_start) & (IRDR_data['Time_UTC'] <= time_end)
+    IRDR_data = IRDR_data[time_mask]
+    GRDR_data = GRDR_data[time_mask]
 
-    data = IRDR_data_pj[CH.name].to_numpy()
-    num_spins = data.size // samples_per_rot
-    data = data[:(num_spins * samples_per_rot)]     # need to truncate data to integer # of rotations
-    data_folded = data.reshape(-1, samples_per_rot)
+    time_ms = IRDR_data['Time_UTC'].to_numpy(dtype='datetime64[ms]').astype('int64')
+    time = ((time_ms - time_ms[0]) // 100) / 10
 
-    time_series = data_folded[spin, :]
-    time = np.arange(samples_per_rot)/10
+    time_series = IRDR_data[CH.name].to_numpy()
     ax.plot(time, time_series, color='black')
     ax.set_xlabel("Time (s)")
     ax.set_ylabel(f"{CH.name} Brightness Temp (K)")
-    _, bkgd_lon = get_SIII_lat_lon(GRDR_data_pj, CH)
-    bkgd_lon_folded = bkgd_lon[:(num_spins * samples_per_rot)].reshape(-1, samples_per_rot)[spin, :]
-    ax.set_xlim([0, samples_per_rot/10])
+    _, bkgd_lon = get_SIII_lat_lon(GRDR_data, CH)
+    ax.set_xlim([0, np.max(time)])
     ax2 = ax.twiny()
     ax2.set_xlim(ax.get_xlim())
     N = 20
     ticks = time[::N]
-    longs = [f"${round(lons)}^\\circ$" for lons in bkgd_lon_folded[::N]]
+    longs = [f"${round(lons)}^\\circ$" for lons in bkgd_lon[::N]]
     ax2.set_xticks(ticks, labels=longs, rotation=60)
     ax2.set_xlabel("Boresight Direction (SIII W Longitude)")
     ax.grid(True, linestyle="--", alpha=0.5)
@@ -83,7 +88,9 @@ def main():
     IRDR_data_pj, GRDR_data_pj = load_PJ_data(args.PJ, args.dt, chs)
     time_series_plot(IRDR_data_pj, args.PJ)
     if args.spin is not None:
-        for CH in chs: single_spin_plot(IRDR_data_pj, GRDR_data_pj, CH, args.spin, args.PJ, f"PJ{args.PJ}_{CH.name}_spin{args.spin}")
+        for CH in chs:
+            time_start, time_end = single_spin_start_end(args.PJ, args.dt, args.spin)
+            single_spin_plot(IRDR_data_pj, GRDR_data_pj, CH, time_start, time_end, f"PJ{args.PJ}_{CH.name}_spin{args.spin}")
 
 
 if __name__ == "__main__":
