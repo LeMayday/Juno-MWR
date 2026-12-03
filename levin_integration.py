@@ -192,12 +192,17 @@ def recreate_VLA(BF: BField, E_range: ONE_D_NDArray, Ny: int, Nz: int, Ns: int):
     import matplotlib.pyplot as plt
     fig = plt.figure(figsize=[8,6])
     ax = fig.add_subplot(111)
-    im = ax.imshow(Ta_VLA.reshape(Ny + 1, Nz + 1), cmap='jet', aspect='auto', origin='lower', extent=[-5, 5, -5, 5])
-    fig.colorbar(im, ax=ax)
+    im = ax.imshow(Ta_VLA.reshape(Ny + 1, Nz + 1), cmap='inferno', aspect='auto', origin='lower', extent=[-5, 5, -5, 5])
+    ax.set_xlim([-4, 4])
+    ax.set_ylim([-3, 3])
+    ax.set_aspect('equal', adjustable='box')
+    # fig.colorbar(im, ax=ax)
     ax.set_xlabel("y")
     ax.set_ylabel("z")
+    ax.set_axis_off()
     fig.tight_layout()
     plt.show()
+    fig.savefig(f"Levin_integration_VLA.png", dpi=300)
 
 
 def test():
@@ -205,14 +210,14 @@ def test():
     BF = DipoleField(config="NoTilt", m_dipole=MJ*1e5)
     th_deg = np.linspace(-90, 90, 500)
     th = np.deg2rad(th_deg)
-    L = np.linspace(1.4, 3.5, 5)
+    L = [1.5, 2.5, 3.5]
     smin = 0; smax = 0.01
     s_range = np.linspace(smin, smax, 2)
-    E = 50
+    E = 75
 
     import matplotlib.pyplot as plt
     fig = plt.figure(figsize=[8, 6])
-    ax = fig.add_subplot(111)
+    ax1 = fig.add_subplot(111)
     for l in L:
         r = l * np.cos(th)**2
         y = r * np.cos(th)
@@ -222,12 +227,33 @@ def test():
         cam_dir[:, 0] = -1
         r_los = make_Rlos(r_sc=cam_pos, r_b=cam_dir, smin=smin, smax=smax, Ns=1)
         Ta_VLA = los_integrate(r_los=r_los, r_b=cam_dir, BF=BF, E_range=np.linspace(E, E + 0.01, 2), s_range=s_range, CH=CHS.VLA1)
-        ax.plot(th_deg, Ta_VLA, label=f"L = {l}")
-    ax.legend()
-    ax.set_xlabel("y")
-    ax.set_ylabel("z")
+        ax1.plot(th_deg, Ta_VLA, label=rf"$T_b \ (L = {round(l, 1)})$")
+
+    mp = table1_lookup(2.5)
+    r = 2.5 * np.cos(th)**2
+    y = r * np.cos(th)
+    z = r * np.sin(th)
+    cam_pos = np.stack((np.zeros_like(y), y, z), axis=-1).reshape(-1, 3)
+
+    n_ea = mp[..., 2] * np.sin(th+np.pi/2)**(mp[..., 0]) + mp[..., 3] * np.sin(th+np.pi/2)**(mp[..., 1])
+    ax1.plot(th_deg, 1/3*n_ea, '--k', label=r"$n_e(\alpha_{eq}) \ (L=2.5)$")
+
+    lat_to_aeq = lambda lat: lat + 90
+    aeq_to_lat = lambda aeq: aeq - 90
+    sec_ax = ax1.secondary_xaxis('top', functions=(lat_to_aeq, aeq_to_lat))
+    aeq_ticks = np.arange(0, 195, 30)
+    sec_ax.set_xticks(ticks=aeq_ticks, labels=[f"{n}°" for n in aeq_ticks])
+    sec_ax.set_xlabel('Equatorial Pitch Angle', fontsize=16)
+    ax1.set_xticks(ticks=aeq_ticks-90, labels=[f"{n-90}°" for n in aeq_ticks])
+    ax1.tick_params(axis="both", which="major", labelsize=16)
+    sec_ax.tick_params(axis="both", which="major", labelsize=16)
+
+    ax1.get_yaxis().set_visible(False)
+    ax1.legend(fontsize=16)
+    ax1.set_xlabel("Dipole Latitude", fontsize=16)
     fig.tight_layout()
     plt.show()
+    fig.savefig("Levin_model_example.png", dpi=300)
 
 
 def main():
